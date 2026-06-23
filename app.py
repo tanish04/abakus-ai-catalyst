@@ -1,79 +1,79 @@
 import streamlit as st
+import pandas as pd
 import random
 import time
 
-st.set_page_config(page_title="RevFi Engine", layout="wide")
+st.set_page_config(page_title="FreshClear AI", layout="wide")
 
-# Header
-st.title("🏍️ RevFi: Dealership F&I Predictive Engine")
-st.markdown("Empowering dealers to maximize profitability through AI-driven financial product bundling.")
+# Custom CSS for better UI
+st.markdown("""
+    <style>
+    .big-font {font-size:20px !important; font-weight: bold;}
+    .risk-high {color: #ff4b4b; font-weight: bold;}
+    .risk-med {color: #ffa500; font-weight: bold;}
+    </style>
+""", unsafe_allow_html=True)
+
+st.title("🛒 FreshClear AI: Dark Store Optimization")
+st.markdown("Dynamic Perishable Liquidation & GenAI Campaign Engine")
 st.markdown("---")
 
-# Sidebar for Input
-st.sidebar.header("Customer & Deal Profile")
-age = st.sidebar.slider("Customer Age", 18, 75, 35)
-income = st.sidebar.selectbox("Income Bracket", ["Under $50k", "$50k - $80k", "$80k - $120k", "Over $120k"])
-bike_type = st.sidebar.selectbox("Motorcycle Segment", ["Urban/Street (Sub-600cc)", "Cruiser", "Touring (>1000cc)", "Adventure"])
-loan_term = st.sidebar.slider("Requested Loan Term (Months)", 12, 84, 60)
+# Mock Inventory Data
+@st.cache_data
+def load_data():
+    return pd.DataFrame({
+        "SKU": ["Organic Whole Milk (1L)", "Avocados (Pack of 2)", "Fresh Spinach (250g)", "Sourdough Bread", "Greek Yogurt"],
+        "Current Stock": [45, 120, 80, 25, 60],
+        "Hours to Expiry": [14, 26, 18, 10, 48],
+        "Standard Price (₹)": [85, 250, 45, 60, 120],
+        "Local App Traffic": ["High", "Medium", "High", "Low", "Medium"]
+    })
 
-# Simulate AI Prediction Logic based on inputs
-def get_predictions(age, bike_type, loan_term):
-    # Base probabilities
-    prob_finance = 0.50
-    prob_warranty = 0.40
-    prob_rsa = 0.30
-    prob_insurance = 0.60
-    
-    # Adjust based on inputs (Simulating Model Weights)
-    if loan_term > 48:
-        prob_finance += 0.30
-        prob_warranty += 0.20 # Longer loan = higher chance of wanting warranty
-    if bike_type == "Touring (>1000cc)":
-        prob_rsa += 0.40      # Touring riders need RSA
-        prob_warranty += 0.15
-    if age < 30:
-        prob_insurance += 0.25 # Younger riders often bundle dealer insurance
-        
-    return {
-        "Retail Finance": min(0.98, prob_finance + random.uniform(-0.05, 0.05)),
-        "Extended Warranty": min(0.95, prob_warranty + random.uniform(-0.05, 0.05)),
-        "Roadside Assistance": min(0.99, prob_rsa + random.uniform(-0.05, 0.05)),
-        "Premium Insurance": min(0.95, prob_insurance + random.uniform(-0.05, 0.05))
-    }
+df = load_data()
 
-if st.sidebar.button("Generate AI Recommendation"):
-    with st.spinner('Analyzing deal profitability and customer profile...'):
-        time.sleep(1.5) # Simulate processing time
+# Logic to calculate risk and discount
+df['Risk Level'] = df['Hours to Expiry'].apply(lambda x: "Critical" if x < 15 else ("High" if x < 24 else "Moderate"))
+df['AI Recommended Discount'] = df.apply(lambda row: f"{random.randint(25, 45)}%" if row['Risk Level'] == "Critical" else (f"{random.randint(10, 20)}%" if row['Risk Level'] == "High" else "0%"), axis=1)
+
+col1, col2 = st.columns([2, 1])
+
+with col1:
+    st.subheader("📊 Live Perishable Inventory Risk")
+    # Display styled dataframe
+    st.dataframe(df, use_container_width=True, hide_index=True)
+
+with col2:
+    st.subheader("⚡ Quick Actions")
+    st.metric(label="Total Value at Risk (Next 24h)", value="₹ 14,250", delta="-₹ 2,400 (Recovered Today)")
+    st.metric(label="Active Liquidation Campaigns", value="3")
+
+st.markdown("---")
+st.subheader("🤖 GenAI Liquidation Campaign Generator")
+
+# Select SKU for Campaign
+selected_sku = st.selectbox("Select high-risk SKU to generate campaign:", df[df['Risk Level'].isin(['Critical', 'High'])]['SKU'])
+
+if st.button("Generate Targeted Push Notifications"):
+    with st.spinner("Analyzing local customer segments and generating copy..."):
+        time.sleep(2) # Simulate API call to LLM
         
-    preds = get_predictions(age, bike_type, loan_term)
+    discount = df[df['SKU'] == selected_sku]['AI Recommended Discount'].values[0]
     
-    st.header("Dealership F&I Conversion Probabilities")
+    st.success(f"Campaign ready for deployment! Targeting users within 2km radius.")
     
-    col1, col2, col3, col4 = st.columns(4)
+    c1, c2, c3 = st.columns(3)
     
-    # Display Metrics
-    col1.metric("Retail Finance", f"{preds['Retail Finance']:.0%}")
-    col2.metric("Extended Warranty", f"{preds['Extended Warranty']:.0%}")
-    col3.metric("Roadside Assistance", f"{preds['Roadside Assistance']:.0%}")
-    col4.metric("Premium Insurance", f"{preds['Premium Insurance']:.0%}")
+    with c1:
+        st.info("**Segment: Health Conscious**")
+        st.write(f"🥑 *'Craving fresh? Get {discount} off {selected_sku} right now! Perfect for your evening salad. Delivered in 10 mins.'*")
     
-    st.markdown("---")
-    st.subheader("💡 AI Recommended Action Plan")
-    
-    # Logic to build the bundle
-    bundle = [prod for prod, score in preds.items() if score > 0.60]
-    
-    if len(bundle) > 0:
-        st.success(f"**Optimal Pitch Bundle:** {', '.join(bundle)}")
+    with c2:
+        st.warning("**Segment: Bargain Hunters**")
+        st.write(f"🔥 *'Flash Deal! We made too much. Grab {selected_sku} at {discount} off before it sells out!'*")
         
-        st.markdown("**Targeted Talking Points for Sales Manager:**")
-        if "Roadside Assistance" in bundle and bike_type == "Touring (>1000cc)":
-            st.write("📍 *RSA Pitch:* Emphasize the distance they will be riding with the Touring model. Peace of mind on cross-country trips is a high-conversion trigger.")
-        if "Extended Warranty" in bundle and loan_term > 48:
-            st.write("🛡️ *Warranty Pitch:* The customer is financing for 5+ years. Pitch the warranty to ensure they aren't paying for major mechanical repairs while still making loan payments.")
-        if "Retail Finance" in bundle:
-            st.write("🏦 *Finance Pitch:* Lock in dealership financing by offering a slight discount on the Extended Warranty if they finance directly through us.")
-    else:
-        st.warning("Customer shows low propensity for add-ons. Focus purely on closing the base motorcycle sale to save time.")
-else:
-    st.info("👈 Enter the deal parameters in the sidebar and click 'Generate AI Recommendation' to see the F&I optimization strategy.")
+    with c3:
+        st.error("**Segment: Past Purchasers**")
+        st.write(f"🛒 *'Time to restock? Your favorite {selected_sku} is {discount} off for the next 2 hours only.'*")
+
+    st.button("🚀 Deploy Campaigns to App")
+    
