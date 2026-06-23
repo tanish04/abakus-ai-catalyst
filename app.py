@@ -5,7 +5,7 @@ import time
 
 st.set_page_config(page_title="FreshClear AI", layout="wide")
 
-# Custom CSS for better UI
+# Custom CSS for enhanced UI
 st.markdown("""
     <style>
     .big-font {font-size:20px !important; font-weight: bold;}
@@ -18,10 +18,9 @@ st.title("🛒 FreshClear AI: Dark Store Optimization")
 st.markdown("Dynamic Perishable Liquidation & GenAI Campaign Engine")
 st.markdown("---")
 
-# Mock Inventory Data
-@st.cache_data
-def load_data():
-    return pd.DataFrame({
+# Initialize Session State for Inventory if it doesn't exist
+if 'inventory' not in st.session_state:
+    st.session_state.inventory = pd.DataFrame({
         "SKU": ["Organic Whole Milk (1L)", "Avocados (Pack of 2)", "Fresh Spinach (250g)", "Sourdough Bread", "Greek Yogurt"],
         "Current Stock": [45, 120, 80, 25, 60],
         "Hours to Expiry": [14, 26, 18, 10, 48],
@@ -29,51 +28,94 @@ def load_data():
         "Local App Traffic": ["High", "Medium", "High", "Low", "Medium"]
     })
 
-df = load_data()
-
-# Logic to calculate risk and discount
-df['Risk Level'] = df['Hours to Expiry'].apply(lambda x: "Critical" if x < 15 else ("High" if x < 24 else "Moderate"))
-df['AI Recommended Discount'] = df.apply(lambda row: f"{random.randint(25, 45)}%" if row['Risk Level'] == "Critical" else (f"{random.randint(10, 20)}%" if row['Risk Level'] == "High" else "0%"), axis=1)
-
+# Main Layout split into Management and View sections
 col1, col2 = st.columns([2, 1])
 
-with col1:
-    st.subheader("📊 Live Perishable Inventory Risk")
-    # Display styled dataframe
-    st.dataframe(df, use_container_width=True, hide_index=True)
-
 with col2:
-    st.subheader("⚡ Quick Actions")
-    st.metric(label="Total Value at Risk (Next 24h)", value="₹ 14,250", delta="-₹ 2,400 (Recovered Today)")
-    st.metric(label="Active Liquidation Campaigns", value="3")
+    st.subheader("📥 Push New Perishable Stock")
+    with st.form("add_item_form", clear_on_submit=True):
+        new_sku = st.text_input("SKU Name", placeholder="e.g., Fresh Strawberries (200g)")
+        new_stock = st.number_input("Current Stock Units", min_value=1, value=50)
+        new_expiry = st.number_input("Hours to Expiry", min_value=1, value=24)
+        new_price = st.number_input("Standard Price (₹)", min_value=1, value=100)
+        new_traffic = st.selectbox("Local Area App Traffic", ["High", "Medium", "Low"])
+        
+        submit_button = st.form_submit_button("🚀 Push to Inventory")
+        
+        if submit_button:
+            if new_sku.strip() == "":
+                st.error("SKU Name cannot be empty!")
+            elif new_sku in st.session_state.inventory["SKU"].values:
+                st.error("This SKU already exists in inventory!")
+            else:
+                # Append new row to session state dataframe
+                new_row = pd.DataFrame({
+                    "SKU": [new_sku],
+                    "Current Stock": [new_stock],
+                    "Hours to Expiry": [new_expiry],
+                    "Standard Price (₹)": [new_price],
+                    "Local App Traffic": [new_traffic]
+                })
+                st.session_state.inventory = pd.concat([st.session_state.inventory, new_row], ignore_index=True)
+                st.success(f"Successfully added {new_sku}!")
+
+# Process Risk Levels and Dynamic Discounts on the active session data
+df = st.session_state.inventory.copy()
+df['Risk Level'] = df['Hours to Expiry'].apply(lambda x: "Critical" if x < 15 else ("High" if x < 24 else "Moderate"))
+
+# Deterministic discount logic to prevent random rerendering issues
+def calculate_discount(row):
+    if row['Risk Level'] == "Critical":
+        return "40%"
+    elif row['Risk Level'] == "High":
+        return "20%"
+    return "0%"
+
+df['AI Recommended Discount'] = df.apply(calculate_discount, axis=1)
+
+with col1:
+    st.subheader("📊 Live Perishable Inventory Risk Dashboard")
+    # Display updated live data
+    st.dataframe(df, use_container_width=True, hide_index=True)
+    
+    # Live aggregated metrics
+    critical_items = df[df['Risk Level'] == 'Critical'].shape[0]
+    total_items = df.shape[0]
+    
+    st.markdown("---")
+    metrics_col1, metrics_col2 = st.columns(2)
+    metrics_col1.metric(label="Total SKUs Tracked", value=total_items)
+    metrics_col2.metric(label="Critical Risk SKUs (Expiry < 15h)", value=critical_items, delta=f"{critical_items} Action Required", delta_color="inverse")
 
 st.markdown("---")
 st.subheader("🤖 GenAI Liquidation Campaign Generator")
 
-# Select SKU for Campaign
-selected_sku = st.selectbox("Select high-risk SKU to generate campaign:", df[df['Risk Level'].isin(['Critical', 'High'])]['SKU'])
+# Only populate the dropdown with items that qualify for markdowns
+campaign_eligible_skus = df[df['Risk Level'].isin(['Critical', 'High'])]['SKU'].tolist()
 
-if st.button("Generate Targeted Push Notifications"):
-    with st.spinner("Analyzing local customer segments and generating copy..."):
-        time.sleep(2) # Simulate API call to LLM
+if campaign_eligible_skus:
+    selected_sku = st.selectbox("Select high-risk SKU to generate campaign:", campaign_eligible_skus)
+    
+    if st.button("Generate Targeted Push Notifications"):
+        with st.spinner("Analyzing local customer segments and generating copy..."):
+            time.sleep(1.5)
+            
+        discount = df[df['SKU'] == selected_sku]['AI Recommended Discount'].values[0]
         
-    discount = df[df['SKU'] == selected_sku]['AI Recommended Discount'].values[0]
-    
-    st.success(f"Campaign ready for deployment! Targeting users within 2km radius.")
-    
-    c1, c2, c3 = st.columns(3)
-    
-    with c1:
-        st.info("**Segment: Health Conscious**")
-        st.write(f"🥑 *'Craving fresh? Get {discount} off {selected_sku} right now! Perfect for your evening salad. Delivered in 10 mins.'*")
-    
-    with c2:
-        st.warning("**Segment: Bargain Hunters**")
-        st.write(f"🔥 *'Flash Deal! We made too much. Grab {selected_sku} at {discount} off before it sells out!'*")
+        st.success(f"Campaign generated successfully for {selected_sku} at a {discount} markdown!")
         
-    with c3:
-        st.error("**Segment: Past Purchasers**")
-        st.write(f"🛒 *'Time to restock? Your favorite {selected_sku} is {discount} off for the next 2 hours only.'*")
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            st.info("**Segment: Health Conscious**")
+            st.write(f"🥑 *'Craving fresh? Get {discount} off {selected_sku} right now! Perfect for your evening meals. Delivered in 10 mins.'*")
+        with c2:
+            st.warning("**Segment: Bargain Hunters**")
+            st.write(f"🔥 *'Flash Deal! We have extra stock. Grab your {selected_sku} at {discount} off before it sells out!'*")
+        with c3:
+            st.error("**Segment: Past Purchasers**")
+            st.write(f"🛒 *'Time to restock? Your go-to {selected_sku} is {discount} off for the next 2 hours only.'*")
 
-    st.button("🚀 Deploy Campaigns to App")
+        st.button("🚀 Deploy Active Campaigns to App")
+else:
+    st.info("✨ Splendid! No items are currently at critical or high risk. No liquidation campaigns needed.")
     
